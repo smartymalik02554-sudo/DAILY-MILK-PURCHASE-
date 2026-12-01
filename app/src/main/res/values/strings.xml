@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Doodh Khata</string>
+    <string name="tagline">Daily Milk Ledger &amp; Hisab</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="add_milk_entry">Add Milk</string>
+    <string name="record_payment">Pay</string>
+    <string name="share_whatsapp">WhatsApp</string>
+    <string name="edit_rate">Edit Rate</string>
+    <string name="total_milk">Total Milk</string>
+    <string name="total_bill">Total Bill</string>
+    <string name="paid_label">Paid</string>
+    <string name="balance_label">Balance</string>
+    <string name="advance_label">Advance</string>
+    <string name="settled_label">Settled</string>
+    <string name="mark_paid">Mark Paid</string>
+    <string name="empty_entries_title">No milk entries yet</string>
+    <string name="empty_entries_subtitle">Tap + Add Milk to log today\'s purchase. Enter amount in ₹ and liters will auto-convert.</string>
+</resources>

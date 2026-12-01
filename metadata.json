@@ -1,0 +1,6 @@
+{
+  "name": "Doodh Khata",
+  "description": "Daily milk purchase ledger with automatic rupee-to-liter conversion, editable per-liter rate, paid & balance tracking, and WhatsApp bill sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.defaultRatePerLiter is number &&
+             data.defaultRatePerLiter > 0 &&
+             data.defaultRatePerLiter <= 10000 &&
+             (!('dairyName' in data) || (data.dairyName is string && data.dairyName.size() <= 80)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMilkEntry(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidDateKey(data.dateKey) &&
+             isValidMonthKey(data.monthKey) &&
+             data.session in ['MORNING', 'EVENING', 'FULL_DAY'] &&
+             data.ratePerLiter is number &&
+             data.ratePerLiter > 0 &&
+             data.ratePerLiter <= 10000 &&
+             data.amount is number &&
+             data.amount >= 0 &&
+             data.amount <= 1000000 &&
+             data.liters is number &&
+             data.liters >= 0 &&
+             data.liters <= 10000 &&
+             data.paidAmount is number &&
+             data.paidAmount >= 0 &&
+             data.paidAmount <= 1000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMilkPayment(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidDateKey(data.dateKey) &&
+             isValidMonthKey(data.monthKey) &&
+             data.amount is number &&
+             data.amount > 0 &&
+             data.amount <= 1000000 &&
+             data.mode in ['CASH', 'UPI', 'BANK'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'defaultRatePerLiter', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'defaultRatePerLiter', 'dairyName', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['defaultRatePerLiter', 'dairyName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /milkEntries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'monthKey', 'session',
+                           'ratePerLiter', 'amount', 'liters', 'paidAmount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'monthKey', 'session',
+                           'ratePerLiter', 'amount', 'liters', 'paidAmount',
+                           'note', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMilkEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidMilkEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Edit milk entry details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'dateKey', 'monthKey', 'session',
+                             'ratePerLiter', 'amount', 'liters', 'paidAmount',
+                             'note', 'updatedAt'
+                           ]) ||
+                           // Action: Quick payment status update
+                           incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'monthKey', 'amount', 'mode',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'monthKey', 'amount', 'mode',
+                           'note', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMilkPayment(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         isValidMilkPayment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateKey', 'monthKey', 'amount', 'mode', 'note', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+    }
+  }
+}

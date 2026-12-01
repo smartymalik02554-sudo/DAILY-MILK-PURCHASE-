@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User dairy ledger preferences including editable default rate per liter and dairy/milkman name.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID."
+        },
+        "defaultRatePerLiter": {
+          "type": "number",
+          "description": "Default milk price per liter in INR."
+        },
+        "dairyName": {
+          "type": "string",
+          "description": "Optional milkman or dairy vendor name shown on WhatsApp bills."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "defaultRatePerLiter", "createdAt", "updatedAt"]
+    },
+    "MilkEntry": {
+      "title": "MilkEntry",
+      "description": "A daily milk purchase entry with editable rate, amount, auto-calculated liters, and paid amount.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Purchase date in yyyy-MM-dd format."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Purchase month in yyyy-MM format."
+        },
+        "session": {
+          "type": "string",
+          "enum": ["MORNING", "EVENING", "FULL_DAY"],
+          "description": "Delivery session."
+        },
+        "ratePerLiter": {
+          "type": "number",
+          "description": "Milk rate per liter in INR."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total purchase amount in INR."
+        },
+        "liters": {
+          "type": "number",
+          "description": "Quantity in liters auto-converted from amount and rate."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Amount paid directly for this entry in INR."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note for this milk entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "monthKey",
+        "session",
+        "ratePerLiter",
+        "amount",
+        "liters",
+        "paidAmount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MilkPayment": {
+      "title": "MilkPayment",
+      "description": "A lump-sum or periodic payment recorded toward the milk ledger balance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Payment date in yyyy-MM-dd format."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Payment month in yyyy-MM format."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Payment amount in INR."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["CASH", "UPI", "BANK"],
+          "description": "Payment method."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payment note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "monthKey",
+        "amount",
+        "mode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Stores each user's editable default milk rate and dairy name."
+    },
+    "/users/{userId}/milkEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/MilkEntry" },
+      "description": "Stores daily milk purchase entries scoped to the authenticated user."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/MilkPayment" },
+      "description": "Stores periodic or lump-sum milk payments scoped to the authenticated user."
+    }
+  }
+}
