@@ -28,21 +28,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -79,10 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.auth.signOutFromGoogle
 import com.example.data.LedgerFilter
 import com.example.data.LedgerFormat
 import com.example.data.LedgerSummary
@@ -93,21 +88,17 @@ import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.theme.MonoStyles
 import com.example.viewmodel.LedgerUiState
 import com.example.viewmodel.LedgerViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerScreen(
-    viewModel: LedgerViewModel,
-    onSignedOut: () -> Unit
+    viewModel: LedgerViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
     val ledgerColors = LocalLedgerColors.current
 
@@ -117,7 +108,6 @@ fun LedgerScreen(
     var showRateDialog by remember { mutableStateOf(false) }
     var sharePreviewTitle by remember { mutableStateOf<String?>(null) }
     var sharePreviewText by remember { mutableStateOf<String?>(null) }
-    var showAccountMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarMessages.collect { message ->
@@ -128,7 +118,6 @@ fun LedgerScreen(
     val successState = uiState as? LedgerUiState.Success
     val currentRate = successState?.settings?.defaultRatePerLiter ?: 64.0
     val currentDairyName = successState?.settings?.dairyName.orEmpty()
-    val userEmail = Firebase.auth.currentUser?.email.orEmpty()
 
     fun openMonthlyShare(state: LedgerUiState.Success) {
         val periodLabel = if (state.showAllTime) {
@@ -222,61 +211,16 @@ fun LedgerScreen(
                         }
                     }
 
-                    // Account / Sign Out Menu
-                    Box {
-                        IconButton(
-                            onClick = { showAccountMenu = true },
-                            modifier = Modifier.testTag("account_menu_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = "Account options",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showAccountMenu,
-                            onDismissRequest = { showAccountMenu = false }
-                        ) {
-                            if (userEmail.isNotBlank()) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = userEmail,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = { showAccountMenu = false },
-                                    enabled = false
-                                )
-                                HorizontalDivider()
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Edit Milk Rate & Dairy") },
-                                leadingIcon = {
-                                    Icon(Icons.Outlined.Edit, contentDescription = null)
-                                },
-                                onClick = {
-                                    showAccountMenu = false
-                                    showRateDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sign_out)) },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
-                                },
-                                onClick = {
-                                    showAccountMenu = false
-                                    signOutFromGoogle(
-                                        credentialManager = credentialManager,
-                                        scope = scope,
-                                        onSignOutComplete = onSignedOut
-                                    )
-                                }
-                            )
-                        }
+                    // Dairy & Rate Settings Icon
+                    IconButton(
+                        onClick = { showRateDialog = true },
+                        modifier = Modifier.testTag("rate_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "Milk rate and dairy settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             )

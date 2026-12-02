@@ -1,15 +1,13 @@
 package com.example.data
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -42,22 +40,17 @@ enum class LedgerFilter(val label: String) {
     PAYMENTS("Payments")
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "user_settings")
 data class UserSettings(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    @PrimaryKey val id: Int = 1,
     val defaultRatePerLiter: Double = 64.0,
     val dairyName: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "milk_entries")
 data class MilkEntry(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val dateKey: String = "",
     val monthKey: String = "",
     val session: String = MilkSession.MORNING.name,
@@ -66,8 +59,8 @@ data class MilkEntry(
     val liters: Double = 0.0,
     val paidAmount: Double = 0.0,
     val note: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
     val sessionEnum: MilkSession
         get() = MilkSession.fromRaw(session)
@@ -79,18 +72,16 @@ data class MilkEntry(
         get() = balanceAmount <= 0.009
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "milk_payments")
 data class MilkPayment(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val dateKey: String = "",
     val monthKey: String = "",
     val amount: Double = 0.0,
     val mode: String = PaymentMode.CASH.name,
     val note: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
     val modeEnum: PaymentMode
         get() = PaymentMode.fromRaw(mode)
@@ -108,8 +99,6 @@ data class LedgerSummary(
 )
 
 fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
-
-fun round3(value: Double): Double = (value * 1000.0).roundToLong() / 1000.0
 
 fun computeLitersFromAmount(amount: Double, ratePerLiter: Double): Double {
     if (amount <= 0.0 || ratePerLiter <= 0.0) return 0.0

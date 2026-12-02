@@ -13,7 +13,6 @@ import com.example.data.MilkSession
 import com.example.data.PaymentMode
 import com.example.data.UserSettings
 import com.example.data.round2
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +42,7 @@ sealed interface LedgerUiState {
 }
 
 class LedgerViewModel(
-    private val repository: MilkLedgerRepository,
-    private val currentUserId: String
+    private val repository: MilkLedgerRepository
 ) : ViewModel() {
 
     private val _selectedMonthKey = MutableStateFlow(LedgerFormat.currentMonthKey())
@@ -56,11 +54,11 @@ class LedgerViewModel(
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarMessages = _snackbarMessages.asSharedFlow()
 
-    private val settingsFlow = repository.observeUserSettings(currentUserId)
-    private val entriesFlow = repository.observeMilkEntries(currentUserId)
-    private val paymentsFlow = repository.observePayments(currentUserId)
-
-    private val dataFlow = combine(settingsFlow, entriesFlow, paymentsFlow) { settings, entries, payments ->
+    private val dataFlow = combine(
+        repository.observeUserSettings(),
+        repository.observeMilkEntries(),
+        repository.observePayments()
+    ) { settings, entries, payments ->
         Triple(settings, entries, payments)
     }
 
@@ -120,13 +118,9 @@ class LedgerViewModel(
         ) as LedgerUiState
     }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing milk ledger", rootError)
-            emit(LedgerUiState.Error(rootError.localizedMessage ?: "Failed to load milk ledger."))
+            if (error is CancellationException) throw error
+            Log.w(TAG, "Error observing local milk ledger", error)
+            emit(LedgerUiState.Error(error.localizedMessage ?: "Failed to load milk ledger."))
         }
         .stateIn(
             scope = viewModelScope,
