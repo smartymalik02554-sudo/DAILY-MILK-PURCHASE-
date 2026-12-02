@@ -36,7 +36,21 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare debug keystore and verify config
+      - name: Restore Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GitHub Secret."
+            else
+              echo "::error::Missing app/google-services.json! Add it as a GitHub Actions secret named GOOGLE_SERVICES_JSON (Settings -> Secrets and variables -> Actions)."
+              exit 1
+            fi
+          fi
+
+      - name: Prepare debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
@@ -46,7 +60,6 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          ls -la debug.keystore app/google-services.json || true
 
       - name: Build Debug APK
         run: >
